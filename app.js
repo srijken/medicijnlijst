@@ -14,6 +14,7 @@
   let lang = detectLang();
   let statusKey = 'savedAuto';
   let editId = null;
+  let printMode = 'summary'; // summary | detail
 
   // ---------- Opslag (IndexedDB) ----------
   // Eén object-store 'kv' met: 'state' (lijst + geschiedenis), 'lang', 'backupDir'.
@@ -154,6 +155,11 @@
     return { text, ended: !!end && parseDay(m.endDate) < today };
   }
 
+  // Bijvoorbeeld "Ochtend 1, avond 2".
+  function doseSummary(m) {
+    const s = DOSES.filter((k) => m[k]).map((k) => t(k).toLowerCase() + ' ' + m[k]).join(', ');
+    return s ? cap(s) : '';
+  }
   function logEvent(type, med, extra) {
     const ev = Object.assign({ at: new Date().toISOString(), type, medId: med.id, label: label(med) }, extra);
     if (!ev.reason) delete ev.reason;
@@ -189,10 +195,9 @@
   // ---------- Tekenen ----------
   function rowHtml(m, i, n) {
     const lines = [];
-    if (!m.asNeeded) {
-      const r = rhythmLabel(rhythmOf(m));
-      if (r) lines.push('<span class="onlyon">' + esc(r) + '</span>');
-    }
+    const rhythm = m.asNeeded ? '' : rhythmLabel(rhythmOf(m));
+    // Op het scherm staat het ritme bij de opmerkingen; op de afdruk in de samenvatting.
+    if (rhythm) lines.push('<span class="onlyon screen-only">' + esc(rhythm) + '<br></span>');
     if (m.purpose) lines.push(esc(m.purpose));
     if (m.note) lines.push(esc(m.note));
     const course = courseOf(m);
@@ -202,12 +207,15 @@
     }
     const middle = m.asNeeded
       ? '<td class="usage">' + esc(m.usage) + '</td>'
-      : DOSES.map((k) => '<td class="dose">' + esc(m[k]) + '</td>').join('');
+      : DOSES.map((k) => '<td class="dose">' + esc(m[k]) + '</td>').join('') +
+        // Alleen op de afdruk: de dagdelen samengevat in één kolom.
+        '<td class="usage sum">' + esc(doseSummary(m)) +
+        (rhythm ? '<span class="onlyon">' + esc(rhythm) + '</span>' : '') + '</td>';
     const id = esc(m.id);
     return '<tr>' +
       '<td class="name">' + esc(m.name) + (m.strength ? '<span>' + esc(m.strength) + '</span>' : '') + '</td>' +
       middle +
-      '<td>' + lines.join('<br>') + '</td>' +
+      '<td>' + lines.join('<br>').replace('<br></span><br>', '<br></span>') + '</td>' +
       '<td class="actions">' +
         '<button class="small" data-edit="' + id + '">' + esc(t('edit')) + '</button> ' +
         '<button class="small" data-move="-1" data-id="' + id + '" aria-label="' + esc(t('up')) + '"' + (i === 0 ? ' disabled' : '') + '>▲</button> ' +
@@ -264,6 +272,7 @@
     const root = document.documentElement;
     const main = document.querySelector('main');
     root.classList.add('printing');
+    root.classList.toggle('print-detail', printMode === 'detail');
     const maxPx = 265 * 96 / 25.4; // A4 (297 mm) min marges, met wat speling
     for (let pt = 14; pt >= 6; pt -= 0.5) {
       root.style.setProperty('--print-font', pt + 'pt');
@@ -421,7 +430,16 @@
   $('addBtn').addEventListener('click', () => openDialog(null));
   $('tabList').addEventListener('click', () => show(false));
   $('tabHistory').addEventListener('click', () => show(true));
-  $('printBtn').addEventListener('click', () => window.print());
+  $('printBtn').addEventListener('click', () => $('printDlg').showModal());
+  $('printCancelBtn').addEventListener('click', () => $('printDlg').close());
+  $('printDlg').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-print]');
+    if (!b) return;
+    printMode = b.dataset.print;
+    dbSet('printMode', printMode).catch(() => {}); // Ctrl+P gebruikt de laatst gekozen soort
+    $('printDlg').close();
+    setTimeout(() => window.print(), 50);
+  });
   $('langBtn').addEventListener('click', () => {
     lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
     dbSet('lang', lang).catch(() => {});
@@ -531,7 +549,9 @@
   async function init() {
     try {
       db = await openDb();
-      const [saved, savedLang, savedDir] = await Promise.all([dbGet('state'), dbGet('lang'), dbGet('backupDir')]);
+      const [saved, savedLang, savedDir, savedPrint] = await Promise.all(
+        [dbGet('state'), dbGet('lang'), dbGet('backupDir'), dbGet('printMode')]);
+      if (savedPrint === 'detail') printMode = 'detail';
       if (valid(saved)) state = normalize(saved);
       if (LANGS.includes(savedLang)) lang = savedLang;
       if (canAutoBackup && savedDir) {

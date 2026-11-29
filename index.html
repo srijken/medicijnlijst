@@ -45,6 +45,7 @@
           <th class="dose" data-i18n="noon"></th>
           <th class="dose" data-i18n="evening"></th>
           <th class="dose" data-i18n="night"></th>
+          <th class="usage sum" data-i18n="usage"></th>
           <th data-i18n="colPurposeNote"></th>
           <th class="actions"></th>
         </tr>
@@ -170,6 +171,19 @@
       <button type="button" class="small quiet" id="deleteBtn" data-i18n="deleteMistake"></button>
     </div>
   </form>
+</dialog>
+
+<dialog id="printDlg">
+  <div class="form">
+    <h2 data-i18n="printTitle"></h2>
+    <button type="button" class="choice" data-print="summary">
+      <strong data-i18n="printSummary"></strong><span data-i18n="printSummaryHint"></span>
+    </button>
+    <button type="button" class="choice" data-print="detail">
+      <strong data-i18n="printDetail"></strong><span data-i18n="printDetailHint"></span>
+    </button>
+    <div class="buttons"><button type="button" id="printCancelBtn" data-i18n="cancel"></button></div>
+  </div>
 </dialog>
 
 <script src="i18n.js"></script>

@@ -99,6 +99,11 @@ dialog h2 { margin-top: 0; font-size: 28px; }
 .check input { width: 26px; height: 26px; accent-color: var(--accent); flex: none; }
 .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 th.usage, td.usage { width: 32%; }
+.sum { display: none; }
+button.choice { display: block; width: 100%; text-align: left; padding: 16px 20px; }
+button.choice strong { display: block; font-size: 22px; }
+button.choice span { display: block; font-weight: 400; color: var(--muted); font-size: 17px; }
+.sum .onlyon { display: block; }
 .course.ended { color: var(--danger); font-weight: 600; }
 .log small.reason { font-style: italic; }
 .stopped button + button { margin-left: -4px; }
@@ -143,6 +148,9 @@ html.printing th { font-size: .8em; background: #e6e6e6; -webkit-print-color-adj
 html.printing th.dose, html.printing td.dose { width: 4.2em; }
 html.printing td.name { width: 32%; }
 html.printing td.name span { display: inline; margin-left: .4em; color: #000; white-space: nowrap; }
+/* Afdruk als samenvatting (standaard); met .print-detail blijven de dagdeel-kolommen staan. */
+html.printing:not(.print-detail) .dose, html.printing:not(.print-detail) .screen-only { display: none; }
+html.printing:not(.print-detail) .sum { display: table-cell; }
 html.printing tr { break-inside: avoid; }
 html.printing .printfoot { font-size: .8em; color: #000; margin-top: .6em; }
 html.printing h2 { font-size: 1.15em; margin: .9em 0 .3em; }

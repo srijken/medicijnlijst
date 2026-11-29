@@ -1,0 +1,131 @@
+:root {
+  --ink: #1c2526;
+  --muted: #55656a;
+  --line: #b9c4c7;
+  --bg: #f3f6f6;
+  --paper: #ffffff;
+  --accent: #0b6b66;
+  --accent-ink: #ffffff;
+  --danger: #a3261b;
+  --warn-bg: #fff4d6;
+  --warn-line: #d9a400;
+  --print-font: 12pt;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 20px/1.45 "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button {
+  cursor: pointer; border-radius: 10px; border: 2px solid var(--accent);
+  background: var(--paper); color: var(--accent); font-weight: 600;
+  padding: 12px 20px; min-height: 52px;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); }
+button.danger { border-color: var(--danger); color: var(--danger); }
+button.small { padding: 6px 12px; min-height: 44px; font-size: 18px; }
+button.quiet { border-color: var(--line); color: var(--muted); font-weight: 400; }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 4px solid #f2b705; outline-offset: 2px;
+}
+
+.bar {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  padding: 16px 24px; background: var(--paper); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 5;
+}
+.spacer { flex: 1; }
+.tab[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+#saved { color: var(--muted); font-size: 17px; }
+
+main { max-width: 1100px; margin: 24px auto; padding: 0 16px 60px; }
+.banner {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  background: var(--warn-bg); border: 2px solid var(--warn-line); border-radius: 12px;
+  padding: 12px 20px; margin-bottom: 16px;
+}
+.sheet {
+  background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+  padding: 28px 32px;
+}
+h1 { margin: 0 0 16px; font-size: 34px; }
+h2 { font-size: 24px; margin: 32px 0 12px; }
+
+.person { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; margin-bottom: 24px; }
+.person label, .form label { display: block; font-weight: 600; font-size: 17px; color: var(--muted); }
+.person .wide { grid-column: 1 / -1; }
+input[type=text], textarea {
+  width: 100%; padding: 10px 12px; border: 2px solid var(--line); border-radius: 8px;
+  background: var(--paper); color: var(--ink);
+}
+
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+th { background: #e4eceb; font-size: 17px; }
+th.dose, td.dose { text-align: center; width: 5.2em; }
+td.name { font-weight: 700; }
+td.name span { display: block; font-weight: 400; color: var(--muted); }
+td.actions { width: 1%; white-space: nowrap; border-color: transparent; background: var(--paper); }
+th.actions { border-color: transparent; background: none; }
+.empty { padding: 28px; text-align: center; color: var(--muted); }
+.add { margin-top: 20px; font-size: 22px; padding: 16px 28px; }
+.printfoot { margin-top: 14px; color: var(--muted); font-size: 16px; }
+
+dialog {
+  border: none; border-radius: 14px; padding: 28px 32px; width: min(680px, 94vw);
+  color: var(--ink); background: var(--paper); box-shadow: 0 10px 50px rgba(0,0,0,.35);
+}
+dialog::backdrop { background: rgba(20,30,30,.55); }
+dialog h2 { margin-top: 0; font-size: 28px; }
+.form { display: grid; gap: 16px; }
+.doses { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.doses input { text-align: center; }
+.days { display: flex; flex-wrap: wrap; gap: 6px; }
+.form label.day {
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
+  border: 2px solid var(--line); border-radius: 8px; padding: 8px 9px;
+  font-size: 20px; font-weight: 400; color: var(--ink);
+}
+.form label.day:has(input:checked) { border-color: var(--accent); background: #e4eceb; font-weight: 600; }
+.day input { width: 24px; height: 24px; accent-color: var(--accent); }
+.onlyon { font-weight: 700; }
+.hint { font-weight: 400; color: var(--muted); font-size: 16px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+
+.log { list-style: none; margin: 0; padding: 0; }
+.log li { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 11em 1fr; gap: 16px; }
+.log time { color: var(--muted); }
+.log small { display: block; color: var(--muted); font-size: 17px; }
+.stopped { display: flex; gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.stopped div { flex: 1; }
+.backup { display: flex; flex-wrap: wrap; gap: 12px; }
+[hidden] { display: none !important; }
+
+@media (max-width: 760px) {
+  .person { grid-template-columns: 1fr; }
+  .sheet { padding: 18px 14px; overflow-x: auto; }
+  .log li { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* Afdrukken: app.js zet de klasse "printing" vlak voor het afdrukken en kiest
+   de grootste lettergrootte waarbij alles op 1 A4 past. */
+@page { size: A4 portrait; margin: 14mm; }
+html.printing body { background: #fff; font-size: var(--print-font); line-height: 1.3; width: 182mm; }
+html.printing .bar, html.printing .banner, html.printing .actions, html.printing .add,
+html.printing dialog, html.printing #viewHistory { display: none !important; }
+html.printing #viewList { display: block !important; }
+html.printing main { margin: 0; padding: 0; max-width: none; }
+html.printing .sheet { border: none; padding: 0; border-radius: 0; overflow: visible; }
+html.printing h1 { font-size: 1.6em; margin-bottom: .4em; }
+html.printing .person { grid-template-columns: 1fr 1fr; gap: .2em 2em; margin-bottom: .8em; }
+html.printing .person label { font-size: .8em; color: #000; }
+html.printing input[type=text] { border: none; border-bottom: 1px solid #777; border-radius: 0; padding: .1em 0; }
+html.printing th, html.printing td { padding: .3em .45em; border-color: #555; }
+html.printing th { font-size: .8em; background: #e6e6e6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html.printing th.dose, html.printing td.dose { width: 4.2em; }
+html.printing td.name { width: 32%; }
+html.printing td.name span { display: inline; margin-left: .4em; color: #000; white-space: nowrap; }
+html.printing tr { break-inside: avoid; }
+html.printing .printfoot { font-size: .8em; color: #000; margin-top: .6em; }

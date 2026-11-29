@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b6b66">
+<title>Medicijnlijst</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="bar">
+  <button class="tab" id="tabList" aria-pressed="true" data-i18n="tabList"></button>
+  <button class="tab" id="tabHistory" aria-pressed="false" data-i18n="tabHistory"></button>
+  <span class="spacer"></span>
+  <span id="saved" role="status"></span>
+  <button class="small quiet" id="langBtn"></button>
+  <button class="primary" id="printBtn">🖨 <span data-i18n="print"></span></button>
+</div>
+
+<main>
+  <div class="banner" id="backupBanner" hidden>
+    <span data-i18n="backupPausedBanner"></span>
+    <button class="small" id="resumeBannerBtn" data-i18n="backupResume"></button>
+  </div>
+
+  <section class="sheet" id="viewList">
+    <h1 data-i18n="title"></h1>
+    <div class="person">
+      <div><label for="p_name" data-i18n="pName"></label><input type="text" id="p_name" data-p="name" autocomplete="off"></div>
+      <div><label for="p_birthdate" data-i18n="pBirthdate"></label><input type="text" id="p_birthdate" data-p="birthdate" autocomplete="off"></div>
+      <div><label for="p_doctor" data-i18n="pDoctor"></label><input type="text" id="p_doctor" data-p="doctor" autocomplete="off"></div>
+      <div><label for="p_pharmacy" data-i18n="pPharmacy"></label><input type="text" id="p_pharmacy" data-p="pharmacy" autocomplete="off"></div>
+      <div class="wide"><label for="p_allergies" data-i18n="pAllergies"></label><input type="text" id="p_allergies" data-p="allergies" autocomplete="off"></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th data-i18n="colMedicine"></th>
+          <th class="dose" data-i18n="morning"></th>
+          <th class="dose" data-i18n="noon"></th>
+          <th class="dose" data-i18n="evening"></th>
+          <th class="dose" data-i18n="night"></th>
+          <th data-i18n="colPurposeNote"></th>
+          <th class="actions"></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" data-i18n="empty"></div>
+    <div class="printfoot" id="foot"></div>
+    <button class="primary add" id="addBtn">+ <span data-i18n="add"></span></button>
+  </section>
+
+  <section class="sheet" id="viewHistory" hidden>
+    <h1 data-i18n="tabHistory"></h1>
+    <p data-i18n="historyIntro"></p>
+    <ul class="log" id="log"></ul>
+    <div class="empty" id="logEmpty" data-i18n="historyEmpty"></div>
+
+    <h2 id="stoppedTitle" data-i18n="stoppedTitle"></h2>
+    <div id="stopped"></div>
+
+    <h2 data-i18n="backupTitle"></h2>
+    <p data-i18n="backupIntro"></p>
+    <div class="backup">
+      <button id="exportBtn" data-i18n="backupExport"></button>
+      <button id="importBtn" data-i18n="backupImport"></button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+
+    <div id="autoBackup" hidden>
+      <h2 data-i18n="autoTitle"></h2>
+      <p id="autoStatus"></p>
+      <div class="backup">
+        <button id="resumeBtn" class="primary" data-i18n="backupResume"></button>
+        <button id="chooseBtn"></button>
+        <button id="offBtn" data-i18n="backupOff"></button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" class="form" id="form">
+    <h2 id="dlgTitle"></h2>
+    <div><label for="f_name" data-i18n="fName"></label><input type="text" id="f_name" required autocomplete="off"></div>
+    <div>
+      <label for="f_strength"><span data-i18n="strength"></span> <span class="hint" data-i18n="hintStrength"></span></label>
+      <input type="text" id="f_strength" autocomplete="off">
+    </div>
+    <div>
+      <label><span data-i18n="fDoses"></span> <span class="hint" data-i18n="hintDoses"></span></label>
+      <div class="doses">
+        <div><label for="f_morning" data-i18n="morning"></label><input type="text" id="f_morning" autocomplete="off"></div>
+        <div><label for="f_noon" data-i18n="noon"></label><input type="text" id="f_noon" autocomplete="off"></div>
+        <div><label for="f_evening" data-i18n="evening"></label><input type="text" id="f_evening" autocomplete="off"></div>
+        <div><label for="f_night" data-i18n="night"></label><input type="text" id="f_night" autocomplete="off"></div>
+      </div>
+    </div>
+    <div>
+      <label><span data-i18n="days"></span> <span class="hint" data-i18n="hintDays"></span></label>
+      <div class="days" id="f_days"></div>
+    </div>
+    <div><label for="f_purpose" data-i18n="purpose"></label><input type="text" id="f_purpose" autocomplete="off"></div>
+    <div>
+      <label for="f_note"><span data-i18n="note"></span> <span class="hint" data-i18n="hintNote"></span></label>
+      <input type="text" id="f_note" autocomplete="off">
+    </div>
+    <div class="buttons">
+      <button type="submit" class="primary" data-i18n="save"></button>
+      <button type="button" id="cancelBtn" data-i18n="cancel"></button>
+      <span class="spacer"></span>
+      <button type="button" class="danger" id="stopBtn" data-i18n="stop"></button>
+    </div>
+  </form>
+</dialog>
+
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

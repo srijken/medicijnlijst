@@ -3,9 +3,12 @@
 
   const LANGS = ['nl', 'en'];
   const DOSES = ['morning', 'noon', 'evening', 'night'];
-  const FIELDS = ['name', 'strength', ...DOSES, 'purpose', 'note'];
+  const TEXT_FIELDS = ['name', 'strength', ...DOSES, 'usage', 'purpose', 'note'];
+  const DATE_FIELDS = ['startDate', 'endDate'];
+  const RHYTHMS = ['daily', 'weekdays', 'alternate', 'monthly', 'other'];
   const BACKUP_FILE = 'medicijnlijst-reservekopie.json';
   const $ = (id) => document.getElementById(id);
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
   let state = blank();
   let lang = detectLang();
@@ -93,6 +96,9 @@
     $('f_days').innerHTML = t('dayShort').map((d, i) => (
       '<label class="day" title="' + esc(t('dayNames')[i]) + '"><input type="checkbox" value="' + i + '"> ' + esc(d) + '</label>'
     )).join('');
+    $('f_rhythm').innerHTML = RHYTHMS.map((r) => (
+      '<option value="' + r + '">' + esc(t('r' + cap(r))) + '</option>'
+    )).join('');
     setStatus(statusKey);
     render();
   }
@@ -103,68 +109,133 @@
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
     ));
   }
-  function fmtDate(iso, withTime) {
-    const d = new Date(iso);
+  function fmtDate(value, withTime) {
+    const d = value instanceof Date ? value : new Date(value);
     if (isNaN(d)) return '';
     const loc = t('locale');
     const s = d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' });
     return withTime ? s + ', ' + d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }) : s;
   }
-  // Dagen van de week: 0 = maandag ... 6 = zondag. Leeg = elke dag.
+  // Datum uit een datumveld ('2026-12-07') als lokale dag, zonder tijdzone-verschuiving.
+  function parseDay(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+  function fmtDay(s) {
+    const d = parseDay(s);
+    return d ? fmtDate(d) : '';
+  }
+  function label(m) { return m.name + (m.strength ? ' ' + m.strength : ''); }
+
+  // Ritme. Dagen van de week: 0 = maandag ... 6 = zondag.
   function fmtDays(days) {
     return (Array.isArray(days) ? days : []).map((i) => t('dayNames')[i]).join(', ');
   }
-  function label(m) { return m.name + (m.strength ? ' ' + m.strength : ''); }
+  function rhythmOf(m) {
+    const days = Array.isArray(m.days) ? m.days : [];
+    return { rhythm: m.rhythm || (days.length ? 'weekdays' : 'daily'), days, rhythmText: m.rhythmText || '' };
+  }
+  function rhythmLabel(r) {
+    switch (r.rhythm) {
+      case 'weekdays': return t('onlyOn', { days: fmtDays(r.days) });
+      case 'alternate': return t('rAlternate');
+      case 'monthly': return t('rMonthly') + (r.rhythmText ? ': ' + r.rhythmText : '');
+      case 'other': return r.rhythmText;
+      default: return '';
+    }
+  }
+  // Kuur: tekst plus of de einddatum al voorbij is.
+  function courseOf(m) {
+    const start = fmtDay(m.startDate), end = fmtDay(m.endDate);
+    if (!start && !end) return null;
+    const text = start && end ? t('courseBoth', { start, end })
+      : end ? t('courseEnd', { end }) : t('courseStart', { start });
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return { text, ended: !!end && parseDay(m.endDate) < today };
+  }
+
   function logEvent(type, med, extra) {
-    state.history.unshift(Object.assign({ at: new Date().toISOString(), type, label: label(med) }, extra));
-    state.updatedAt = new Date().toISOString();
+    const ev = Object.assign({ at: new Date().toISOString(), type, medId: med.id, label: label(med) }, extra);
+    if (!ev.reason) delete ev.reason;
+    state.history.unshift(ev);
+    state.updatedAt = ev.at;
+  }
+  function changeValue(field, v) {
+    if (field === 'asNeeded') return t(v ? 'yes' : 'no');
+    if (field === 'rhythm') return rhythmLabel(v || {}) || t('everyDay');
+    if (field === 'days') return fmtDays(v) || t('everyDay');
+    if (DATE_FIELDS.includes(field)) return fmtDay(v) || t('emptyValue');
+    return v || t('emptyValue');
   }
   function eventDetail(h) {
     if (h.type === 'changed' && Array.isArray(h.changes)) {
-      return h.changes.map((c) => {
-        if (c.field === 'days') {
-          return t('days') + ': ' + (fmtDays(c.from) || t('everyDay')) + ' → ' + (fmtDays(c.to) || t('everyDay'));
-        }
-        return t(c.field) + ': ' + (c.from || t('emptyValue')) + ' → ' + (c.to || t('emptyValue'));
-      }).join(' · ');
+      return h.changes.map((c) => (
+        t(c.field) + ': ' + changeValue(c.field, c.from) + ' → ' + changeValue(c.field, c.to)
+      )).join(' · ');
     }
-    if (h.type === 'added' && h.doses) {
-      const parts = DOSES.filter((k) => h.doses[k]).map((k) => t(k).toLowerCase() + ' ' + h.doses[k]);
-      if (h.days && h.days.length) parts.push(t('onlyOn', { days: fmtDays(h.days) }).toLowerCase());
+    if (h.type === 'added' && h.snapshot) {
+      const s = h.snapshot;
+      const parts = s.asNeeded
+        ? [t('asNeeded').toLowerCase() + (s.usage ? ': ' + s.usage : '')]
+        : DOSES.filter((k) => s[k]).map((k) => t(k).toLowerCase() + ' ' + s[k])
+            .concat(rhythmLabel(rhythmOf(s)) || []);
+      const course = courseOf(s);
+      if (course) parts.push(course.text);
       return parts.join(', ');
     }
     return '';
   }
 
   // ---------- Tekenen ----------
+  function rowHtml(m, i, n) {
+    const lines = [];
+    if (!m.asNeeded) {
+      const r = rhythmLabel(rhythmOf(m));
+      if (r) lines.push('<span class="onlyon">' + esc(r) + '</span>');
+    }
+    if (m.purpose) lines.push(esc(m.purpose));
+    if (m.note) lines.push(esc(m.note));
+    const course = courseOf(m);
+    if (course) {
+      lines.push('<span class="course' + (course.ended ? ' ended' : '') + '">' + esc(course.text) +
+        (course.ended ? ' (' + esc(t('courseEnded')) + ')' : '') + '</span>');
+    }
+    const middle = m.asNeeded
+      ? '<td class="usage">' + esc(m.usage) + '</td>'
+      : DOSES.map((k) => '<td class="dose">' + esc(m[k]) + '</td>').join('');
+    const id = esc(m.id);
+    return '<tr>' +
+      '<td class="name">' + esc(m.name) + (m.strength ? '<span>' + esc(m.strength) + '</span>' : '') + '</td>' +
+      middle +
+      '<td>' + lines.join('<br>') + '</td>' +
+      '<td class="actions">' +
+        '<button class="small" data-edit="' + id + '">' + esc(t('edit')) + '</button> ' +
+        '<button class="small" data-move="-1" data-id="' + id + '" aria-label="' + esc(t('up')) + '"' + (i === 0 ? ' disabled' : '') + '>▲</button> ' +
+        '<button class="small" data-move="1" data-id="' + id + '" aria-label="' + esc(t('down')) + '"' + (i === n - 1 ? ' disabled' : '') + '>▼</button>' +
+      '</td></tr>';
+  }
+
   function render() {
     document.querySelectorAll('[data-p]').forEach((el) => {
       if (document.activeElement !== el) el.value = state.person[el.dataset.p] || '';
     });
 
-    const n = state.meds.length;
-    $('rows').innerHTML = state.meds.map((m, i) => {
-      const only = m.days && m.days.length
-        ? '<span class="onlyon">' + esc(t('onlyOn', { days: fmtDays(m.days) })) + '</span>' : '';
-      const extra = [only].concat([m.purpose, m.note].filter(Boolean).map(esc)).filter(Boolean).join('<br>');
-      return '<tr>' +
-        '<td class="name">' + esc(m.name) + (m.strength ? '<span>' + esc(m.strength) + '</span>' : '') + '</td>' +
-        DOSES.map((k) => '<td class="dose">' + esc(m[k]) + '</td>').join('') +
-        '<td>' + extra + '</td>' +
-        '<td class="actions">' +
-          '<button class="small" data-edit="' + esc(m.id) + '">' + esc(t('edit')) + '</button> ' +
-          '<button class="small" data-move="-1" data-i="' + i + '" aria-label="' + esc(t('up')) + '"' + (i === 0 ? ' disabled' : '') + '>▲</button> ' +
-          '<button class="small" data-move="1" data-i="' + i + '" aria-label="' + esc(t('down')) + '"' + (i === n - 1 ? ' disabled' : '') + '>▼</button>' +
-        '</td></tr>';
-    }).join('');
-    $('empty').hidden = n > 0;
+    const fixed = state.meds.filter((m) => !m.asNeeded);
+    const needed = state.meds.filter((m) => m.asNeeded);
+    $('rows').innerHTML = fixed.map((m, i) => rowHtml(m, i, fixed.length)).join('');
+    $('rowsNeeded').innerHTML = needed.map((m, i) => rowHtml(m, i, needed.length)).join('');
+    $('fixedTable').hidden = fixed.length === 0 && needed.length > 0;
+    $('neededSection').hidden = needed.length === 0;
+    $('empty').hidden = state.meds.length > 0;
     $('foot').textContent = state.updatedAt ? t('lastUpdated', { date: fmtDate(state.updatedAt) }) : '';
 
     $('log').innerHTML = state.history.map((h) => {
-      const typeKey = 'ev' + h.type.charAt(0).toUpperCase() + h.type.slice(1);
       const detail = eventDetail(h);
       return '<li><time>' + esc(fmtDate(h.at, true)) + '</time><div><strong>' + esc(h.label) + '</strong> ' +
-        esc(t(typeKey)) + (detail ? '<small>' + esc(detail) + '</small>' : '') + '</div></li>';
+        esc(t('ev' + cap(h.type))) +
+        (detail ? '<small>' + esc(detail) + '</small>' : '') +
+        (h.reason ? '<small class="reason">' + esc(t('reason') + ': ' + h.reason) + '</small>' : '') +
+        '</div></li>';
     }).join('');
     $('logEmpty').hidden = state.history.length > 0;
 
@@ -172,7 +243,8 @@
     $('stopped').innerHTML = state.stopped.map((m) => (
       '<div class="stopped"><div><strong>' + esc(label(m)) + '</strong><br><span class="hint">' +
       esc(t('stoppedOn', { date: fmtDate(m.stoppedAt) })) + '</span></div>' +
-      '<button class="small" data-restart="' + esc(m.id) + '">' + esc(t('restart')) + '</button></div>'
+      '<button class="small" data-restart="' + esc(m.id) + '">' + esc(t('restart')) + '</button>' +
+      '<button class="small quiet" data-delete="' + esc(m.id) + '">' + esc(t('delete')) + '</button></div>'
     )).join('');
 
     renderBackup();
@@ -201,44 +273,88 @@
   window.addEventListener('beforeprint', fitPrint);
   window.addEventListener('afterprint', () => document.documentElement.classList.remove('printing'));
 
-  // ---------- Medicijn toevoegen / wijzigen / stoppen ----------
+  // ---------- Formulier ----------
+  function updateSections() {
+    const asNeeded = $('f_asNeeded').checked;
+    const r = $('f_rhythm').value;
+    $('secFixed').hidden = asNeeded;
+    $('secUsage').hidden = !asNeeded;
+    $('secDays').hidden = r !== 'weekdays';
+    $('secRhythmText').hidden = r !== 'monthly' && r !== 'other';
+    $('rhythmTextLabel').textContent = t(r === 'monthly' ? 'fMonthly' : 'fOther');
+    $('rhythmTextHint').textContent = t(r === 'monthly' ? 'hintMonthly' : 'hintOther');
+  }
+  $('f_asNeeded').addEventListener('change', updateSections);
+  $('f_rhythm').addEventListener('change', updateSections);
+
   function openDialog(m) {
     editId = m ? m.id : null;
     $('dlgTitle').textContent = t(m ? 'editTitle' : 'addTitle');
-    $('stopBtn').hidden = !m;
-    FIELDS.forEach((f) => { $('f_' + f).value = m ? (m[f] || '') : ''; });
-    const days = (m && m.days) || [];
-    $('f_days').querySelectorAll('input').forEach((c) => { c.checked = days.includes(+c.value); });
+    $('stopBtn').hidden = $('deleteBtn').hidden = $('secReason').hidden = !m;
+    TEXT_FIELDS.concat(DATE_FIELDS).forEach((f) => { $('f_' + f).value = m ? (m[f] || '') : ''; });
+    $('f_asNeeded').checked = !!(m && m.asNeeded);
+    const r = rhythmOf(m || {});
+    $('f_rhythm').value = r.rhythm;
+    $('f_rhythmText').value = r.rhythmText;
+    $('f_days').querySelectorAll('input').forEach((c) => { c.checked = r.days.includes(+c.value); });
+    $('f_reason').value = '';
+    updateSections();
     $('dlg').showModal();
+    $('dlg').scrollTop = 0;
     $('f_name').focus();
   }
 
-  $('form').addEventListener('submit', () => {
+  // Leest het formulier en ruimt velden op die niet bij de gekozen soort horen.
+  function readForm() {
     const v = {};
-    FIELDS.forEach((f) => { v[f] = $('f_' + f).value.trim(); });
+    TEXT_FIELDS.forEach((f) => { v[f] = $('f_' + f).value.trim(); });
+    DATE_FIELDS.forEach((f) => { v[f] = $('f_' + f).value; });
+    v.asNeeded = $('f_asNeeded').checked;
+    let rhythm = $('f_rhythm').value;
+    let days = [...$('f_days').querySelectorAll('input:checked')].map((c) => +c.value);
+    let rhythmText = $('f_rhythmText').value.trim();
+    if (v.asNeeded) {
+      DOSES.forEach((k) => { v[k] = ''; });
+      rhythm = 'daily';
+    } else {
+      v.usage = '';
+    }
+    if (rhythm === 'weekdays' && !days.length) rhythm = 'daily';
+    if (rhythm === 'other' && !rhythmText) rhythm = 'daily';
+    if (rhythm !== 'weekdays') days = [];
+    if (rhythm !== 'monthly' && rhythm !== 'other') rhythmText = '';
+    return Object.assign(v, { rhythm, days, rhythmText });
+  }
+
+  $('form').addEventListener('submit', () => {
+    const v = readForm();
     if (!v.name) return;
-    v.days = [...$('f_days').querySelectorAll('input:checked')].map((c) => +c.value);
     if (editId) {
       const m = state.meds.find((x) => x.id === editId);
       if (!m) return;
-      const changes = FIELDS.filter((f) => (m[f] || '') !== v[f])
-        .map((f) => ({ field: f, from: m[f] || '', to: v[f] }));
-      const oldDays = m.days || [];
-      if (oldDays.join() !== v.days.join()) changes.push({ field: 'days', from: oldDays, to: v.days });
+      const changes = [];
+      TEXT_FIELDS.forEach((f) => {
+        if ((m[f] || '') !== v[f]) changes.push({ field: f, from: m[f] || '', to: v[f] });
+      });
+      if (!!m.asNeeded !== v.asNeeded) changes.push({ field: 'asNeeded', from: !!m.asNeeded, to: v.asNeeded });
+      const before = rhythmOf(m), after = rhythmOf(v);
+      if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ field: 'rhythm', from: before, to: after });
+      DATE_FIELDS.forEach((f) => {
+        if ((m[f] || '') !== v[f]) changes.push({ field: f, from: m[f] || '', to: v[f] });
+      });
       if (!changes.length) return;
-      const before = { name: m.name, strength: m.strength };
+      const old = { id: m.id, name: m.name, strength: m.strength };
       Object.assign(m, v);
-      logEvent('changed', before, { changes });
+      logEvent('changed', old, { changes, reason: $('f_reason').value.trim() });
     } else {
       v.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       state.meds.push(v);
-      const doses = {};
-      DOSES.forEach((k) => { if (v[k]) doses[k] = v[k]; });
-      logEvent('added', v, { doses, days: v.days });
+      logEvent('added', v, { snapshot: Object.assign({}, v) });
     }
     save(); render();
   });
   $('cancelBtn').addEventListener('click', () => $('dlg').close());
+
   $('stopBtn').addEventListener('click', () => {
     const i = state.meds.findIndex((x) => x.id === editId);
     if (i < 0) return;
@@ -247,25 +363,45 @@
     state.meds.splice(i, 1);
     m.stoppedAt = new Date().toISOString();
     state.stopped.unshift(m);
-    logEvent('stopped', m);
+    logEvent('stopped', m, { reason: $('f_reason').value.trim() });
     save(); render(); $('dlg').close();
   });
 
-  $('rows').addEventListener('click', (e) => {
+  // Echt verwijderen (bij een vergissing): medicijn én zijn regels in de geschiedenis.
+  function deleteMed(id) {
+    const m = state.meds.concat(state.stopped).find((x) => x.id === id);
+    if (!m || !confirm(t('confirmDelete', { name: label(m) }))) return false;
+    state.meds = state.meds.filter((x) => x.id !== id);
+    state.stopped = state.stopped.filter((x) => x.id !== id);
+    state.history = state.history.filter((h) => h.medId !== id);
+    state.updatedAt = new Date().toISOString();
+    save(); render();
+    return true;
+  }
+  $('deleteBtn').addEventListener('click', () => { if (deleteMed(editId)) $('dlg').close(); });
+
+  $('viewList').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.edit) {
       openDialog(state.meds.find((x) => x.id === b.dataset.edit));
     } else if (b.dataset.move) {
-      const i = +b.dataset.i, j = i + (+b.dataset.move), a = state.meds;
-      if (j < 0 || j >= a.length) return;
-      [a[i], a[j]] = [a[j], a[i]];
+      // Schuift binnen de eigen groep (vast of zo nodig).
+      const m = state.meds.find((x) => x.id === b.dataset.id);
+      if (!m) return;
+      const group = state.meds.filter((x) => !!x.asNeeded === !!m.asNeeded);
+      const other = group[group.indexOf(m) + (+b.dataset.move)];
+      if (!other) return;
+      const i = state.meds.indexOf(m), j = state.meds.indexOf(other);
+      [state.meds[i], state.meds[j]] = [state.meds[j], state.meds[i]];
       save(); render();
     }
   });
   $('stopped').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-restart]');
+    const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.delete) { deleteMed(b.dataset.delete); return; }
+    if (!b.dataset.restart) return;
     const i = state.stopped.findIndex((x) => x.id === b.dataset.restart);
     if (i < 0) return;
     const m = state.stopped.splice(i, 1)[0];

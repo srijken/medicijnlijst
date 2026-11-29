@@ -37,7 +37,7 @@
       <div class="wide"><label for="p_allergies" data-i18n="pAllergies"></label><input type="text" id="p_allergies" data-p="allergies" autocomplete="off"></div>
     </div>
 
-    <table>
+    <table id="fixedTable">
       <thead>
         <tr>
           <th data-i18n="colMedicine"></th>
@@ -52,6 +52,22 @@
       <tbody id="rows"></tbody>
     </table>
     <div class="empty" id="empty" data-i18n="empty"></div>
+
+    <div id="neededSection" hidden>
+      <h2 data-i18n="asNeeded"></h2>
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="colMedicine"></th>
+            <th class="usage" data-i18n="usage"></th>
+            <th data-i18n="colPurposeNote"></th>
+            <th class="actions"></th>
+          </tr>
+        </thead>
+        <tbody id="rowsNeeded"></tbody>
+      </table>
+    </div>
+
     <div class="printfoot" id="foot"></div>
     <button class="primary add" id="addBtn">+ <span data-i18n="add"></span></button>
   </section>
@@ -93,29 +109,65 @@
       <label for="f_strength"><span data-i18n="strength"></span> <span class="hint" data-i18n="hintStrength"></span></label>
       <input type="text" id="f_strength" autocomplete="off">
     </div>
-    <div>
-      <label><span data-i18n="fDoses"></span> <span class="hint" data-i18n="hintDoses"></span></label>
-      <div class="doses">
-        <div><label for="f_morning" data-i18n="morning"></label><input type="text" id="f_morning" autocomplete="off"></div>
-        <div><label for="f_noon" data-i18n="noon"></label><input type="text" id="f_noon" autocomplete="off"></div>
-        <div><label for="f_evening" data-i18n="evening"></label><input type="text" id="f_evening" autocomplete="off"></div>
-        <div><label for="f_night" data-i18n="night"></label><input type="text" id="f_night" autocomplete="off"></div>
+
+    <label class="check"><input type="checkbox" id="f_asNeeded"> <span data-i18n="fAsNeeded"></span></label>
+
+    <!-- Vaste medicijnen: hoeveel per dagdeel en hoe vaak -->
+    <div class="form" id="secFixed">
+      <div>
+        <label><span data-i18n="fDoses"></span> <span class="hint" data-i18n="hintDoses"></span></label>
+        <div class="doses">
+          <div><label for="f_morning" data-i18n="morning"></label><input type="text" id="f_morning" autocomplete="off"></div>
+          <div><label for="f_noon" data-i18n="noon"></label><input type="text" id="f_noon" autocomplete="off"></div>
+          <div><label for="f_evening" data-i18n="evening"></label><input type="text" id="f_evening" autocomplete="off"></div>
+          <div><label for="f_night" data-i18n="night"></label><input type="text" id="f_night" autocomplete="off"></div>
+        </div>
+      </div>
+      <div>
+        <label for="f_rhythm" data-i18n="rhythm"></label>
+        <select id="f_rhythm"></select>
+      </div>
+      <div id="secDays">
+        <label><span data-i18n="days"></span> <span class="hint" data-i18n="hintDays"></span></label>
+        <div class="days" id="f_days"></div>
+      </div>
+      <div id="secRhythmText">
+        <label for="f_rhythmText"><span id="rhythmTextLabel"></span> <span class="hint" id="rhythmTextHint"></span></label>
+        <input type="text" id="f_rhythmText" autocomplete="off">
       </div>
     </div>
-    <div>
-      <label><span data-i18n="days"></span> <span class="hint" data-i18n="hintDays"></span></label>
-      <div class="days" id="f_days"></div>
+
+    <!-- Zo nodig: vrije tekst -->
+    <div id="secUsage">
+      <label for="f_usage"><span data-i18n="usage"></span> <span class="hint" data-i18n="hintUsage"></span></label>
+      <input type="text" id="f_usage" autocomplete="off">
     </div>
+
     <div><label for="f_purpose" data-i18n="purpose"></label><input type="text" id="f_purpose" autocomplete="off"></div>
     <div>
       <label for="f_note"><span data-i18n="note"></span> <span class="hint" data-i18n="hintNote"></span></label>
       <input type="text" id="f_note" autocomplete="off">
     </div>
+
+    <div>
+      <label><span data-i18n="course"></span> <span class="hint" data-i18n="hintCourse"></span></label>
+      <div class="dates">
+        <div><label for="f_startDate" data-i18n="startDate"></label><input type="date" id="f_startDate"></div>
+        <div><label for="f_endDate" data-i18n="endDate"></label><input type="date" id="f_endDate"></div>
+      </div>
+    </div>
+
+    <div id="secReason">
+      <label for="f_reason"><span data-i18n="fReason"></span> <span class="hint" data-i18n="hintReason"></span></label>
+      <input type="text" id="f_reason" autocomplete="off">
+    </div>
+
     <div class="buttons">
       <button type="submit" class="primary" data-i18n="save"></button>
       <button type="button" id="cancelBtn" data-i18n="cancel"></button>
       <span class="spacer"></span>
-      <button type="button" class="danger" id="stopBtn" data-i18n="stop"></button>
+      <button type="button" class="small danger" id="stopBtn" data-i18n="stop"></button>
+      <button type="button" class="small quiet" id="deleteBtn" data-i18n="deleteMistake"></button>
     </div>
   </form>
 </dialog>
